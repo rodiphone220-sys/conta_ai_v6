@@ -182,51 +182,39 @@ export function DemoModal({ isOpen, onClose, type, title }: DemoModalProps) {
       case 'xml':
         return (
           <div className="space-y-6">
-            <div className="bg-slate-50 p-6 rounded-3xl border border-slate-200">
-              <div className="flex items-center gap-4 mb-6">
-                <div className="h-12 w-12 rounded-2xl bg-brand-navy text-brand-gold flex items-center justify-center">
-                  <CloudDownload size={24} />
-                </div>
-                <div>
-                  <h4 className="font-bold text-brand-navy">Descarga de XML SAT</h4>
-                  <p className="text-xs text-slate-500">Sincronización automática con APIs del SAT</p>
-                </div>
-              </div>
+            <div className="rounded-2xl bg-brand-navy/5 p-8 text-center border border-brand-navy/10">
+              <CloudDownload size={48} className="mx-auto text-brand-gold mb-6" />
+              <p className="text-slate-700 font-medium mb-2">Esta es una vista previa de la función:</p>
+              <h4 className="text-2xl font-bold text-brand-navy mb-4">Descarga de XML SAT</h4>
+              <p className="text-sm text-slate-500 leading-relaxed max-w-md mx-auto">
+                Nuestra plataforma automatiza este proceso conectándose directamente con las APIs del SAT y sistemas bancarios para ofrecerte control total en segundos.
+              </p>
               
-              <div className="space-y-4">
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  Nuestra plataforma automatiza este proceso conectándose directamente con las APIs del SAT y sistemas bancarios para ofrecerte control total en segundos.
-                </p>
-                
-                <div className="rounded-2xl bg-slate-900 p-4 font-mono text-[10px] text-brand-green overflow-hidden relative">
-                  <div className="absolute top-0 right-0 p-2 opacity-20"><Download size={24} /></div>
-                  <p className="mb-2 text-white/40 border-b border-white/10 pb-2">WebService SAT Connection...</p>
-                  <p>&lt;cfdi:Comprobante Version="4.0" ...&gt;</p>
-                  <p className="ml-2">&lt;cfdi:Emisor Rfc="ABC123456789" .../&gt;</p>
-                  <p className="ml-2">&lt;tfd:TimbreFiscalDigital UUID="..."/&gt;</p>
-                  <p>&lt;/cfdi:Comprobante&gt;</p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 bg-white rounded-xl border border-slate-200 text-center">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase">XMLs Hoy</p>
-                    <p className="text-lg font-bold text-brand-navy">24</p>
-                  </div>
-                  <div className="p-3 bg-white rounded-xl border border-slate-200 text-center">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase">Estatus</p>
-                    <p className="text-lg font-bold text-brand-green">Al día</p>
-                  </div>
-                </div>
+              <div className="mt-8 rounded-2xl bg-slate-900 p-4 font-mono text-[10px] text-brand-green overflow-hidden relative text-left">
+                <div className="absolute top-0 right-0 p-2 opacity-20"><Download size={24} /></div>
+                <p className="mb-2 text-white/40 border-b border-white/10 pb-2">WebService SAT Connection...</p>
+                <p>&lt;cfdi:Comprobante Version="4.0" ...&gt;</p>
+                <p className="ml-2">&lt;cfdi:Emisor Rfc="ABC123456789" .../&gt;</p>
+                <p className="ml-2">&lt;tfd:TimbreFiscalDigital UUID="..."/&gt;</p>
+                <p>&lt;/cfdi:Comprobante&gt;</p>
               </div>
             </div>
-            
-            <button 
-              onClick={handleProcess}
-              className="w-full rounded-2xl bg-brand-navy py-4 text-lg font-bold text-white shadow-xl transition-all hover:bg-slate-800 active:scale-95 flex items-center justify-center gap-2"
-            >
-              <RefreshCw size={20} className={isProcessing ? 'animate-spin' : ''} />
-              {isProcessing ? 'Sincronizando...' : 'Probar Sincronización Real'}
-            </button>
+
+            <div className="grid grid-cols-2 gap-4">
+              <button 
+                onClick={handleProcess}
+                className="rounded-xl bg-brand-navy py-4 font-bold text-white transition-all hover:bg-slate-800 shadow-lg shadow-brand-navy/20 flex items-center justify-center gap-2"
+              >
+                <RefreshCw size={18} className={isProcessing ? 'animate-spin' : ''} />
+                {isProcessing ? 'Sincronizando...' : 'Ejecutar Demo'}
+              </button>
+              <button 
+                onClick={onClose}
+                className="rounded-xl border border-slate-200 py-4 font-bold text-slate-600 transition-all hover:bg-slate-50"
+              >
+                Cerrar
+              </button>
+            </div>
           </div>
         );
 
@@ -422,24 +410,24 @@ export function DemoModal({ isOpen, onClose, type, title }: DemoModalProps) {
       default:
         return (
           <div className="space-y-6">
-            <div className="rounded-2xl bg-brand-navy/5 p-8 text-center">
-              <Sparkles size={40} className="mx-auto text-brand-gold mb-4" />
-              <p className="text-slate-700 font-medium">Esta es una vista previa de la función:</p>
-              <h4 className="text-xl font-bold text-brand-navy mt-2">{title}</h4>
-              <p className="mt-4 text-sm text-slate-500 leading-relaxed">
+            <div className="rounded-2xl bg-brand-navy/5 p-8 text-center border border-brand-navy/10">
+              <Sparkles size={48} className="mx-auto text-brand-gold mb-6" />
+              <p className="text-slate-700 font-medium mb-2">Esta es una vista previa de la función:</p>
+              <h4 className="text-2xl font-bold text-brand-navy mb-4">{title}</h4>
+              <p className="mt-4 text-sm text-slate-500 leading-relaxed max-w-md mx-auto">
                 Nuestra plataforma automatiza este proceso conectándose directamente con las APIs del SAT y sistemas bancarios para ofrecerte control total en segundos.
               </p>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <button 
                 onClick={handleProcess}
-                className="rounded-xl bg-brand-navy py-3 font-bold text-white transition-all hover:bg-slate-800"
+                className="rounded-xl bg-brand-navy py-4 font-bold text-white transition-all hover:bg-slate-800 shadow-lg shadow-brand-navy/20"
               >
                 Ejecutar Demo
               </button>
               <button 
                 onClick={onClose}
-                className="rounded-xl border border-slate-200 py-3 font-bold text-slate-600 transition-all hover:bg-slate-50"
+                className="rounded-xl border border-slate-200 py-4 font-bold text-slate-600 transition-all hover:bg-slate-50"
               >
                 Cerrar
               </button>

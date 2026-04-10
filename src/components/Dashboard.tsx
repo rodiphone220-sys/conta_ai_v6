@@ -22,7 +22,9 @@ import {
   Target,
   Zap,
   CheckCircle2,
+  Calculator,
   BookOpen,
+  Book,
   RefreshCw,
   BarChart3,
   MessageSquare,
@@ -68,6 +70,9 @@ import { CFOVirtualAIModule } from "./CFOVirtualAIModule";
 import { DirectMessagingModule } from "./DirectMessagingModule";
 import { VIPSupportModule } from "./VIPSupportModule";
 import { SimulationsModule } from "./SimulationsModule";
+import { IVATabulatorModule } from "./IVATabulatorModule";
+import { ContabilizadorModule } from "./ContabilizadorModule";
+import { StatementReaderModule } from "./StatementReaderModule";
 import { CollectionsModal } from "./CollectionsModal";
 import { ProvidersModal } from "./ProvidersModal";
 import { InvoiceReaderModal } from "./InvoiceReaderModal";
@@ -76,6 +81,11 @@ import { TaxRegimeLocatorModal } from "./TaxRegimeLocatorModal";
 import { AIAssistantModal } from "./AIAssistantModal";
 import { HelpModal } from "./HelpModal";
 import { SetupTrainingModal } from "./SetupTrainingModal";
+import { DemoModal } from "./DemoModal";
+import { KnowledgeBase } from "./KnowledgeBase";
+import { AlertHistoryModal } from "./AlertHistoryModal";
+
+import { NotificationCenter, Notification } from "./NotificationCenter";
 
 interface DashboardProps {
   packageId: number;
@@ -91,12 +101,58 @@ export default function Dashboard({ packageId, onLogout }: DashboardProps) {
   const [isInvoiceReaderOpen, setIsInvoiceReaderOpen] = useState(false);
   const [isManualReconciliationOpen, setIsManualReconciliationOpen] = useState(false);
   const [isTaxLocatorOpen, setIsTaxLocatorOpen] = useState(false);
+  const [isAlertHistoryOpen, setIsAlertHistoryOpen] = useState(false);
   const [isAIAssistantOpen, setIsAIAssistantOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isSetupTrainingOpen, setIsSetupTrainingOpen] = useState(false);
+  const [isDemoOpen, setIsDemoOpen] = useState(false);
+  const [demoType, setDemoType] = useState("");
+  const [demoTitle, setDemoTitle] = useState("");
+
+  const [notifications, setNotifications] = useState<Notification[]>([
+    {
+      id: "1",
+      type: "alert",
+      title: "Ingresos no declarados",
+      description: "Se detectó un depósito de $15,000 sin factura vinculada en tu cuenta principal.",
+      time: "Hace 10m",
+      read: false
+    },
+    {
+      id: "2",
+      type: "info",
+      title: "Facturas por vencer",
+      description: "Tienes 3 facturas que vencen en las próximas 48 horas. Revisa tu flujo de caja.",
+      time: "Hace 1h",
+      read: false
+    },
+    {
+      id: "3",
+      type: "update",
+      title: "Sincronización SAT",
+      description: "Se han descargado 12 nuevos comprobantes fiscales automáticamente.",
+      time: "Hace 3h",
+      read: true
+    }
+  ]);
+
+  const markAsRead = (id: string) => {
+    setNotifications(notifications.map(n => n.id === id ? { ...n, read: true } : n));
+  };
+
+  const clearNotifications = () => {
+    setNotifications([]);
+  };
+
+  const openDemo = (type: string, title: string) => {
+    setDemoType(type);
+    setDemoTitle(title);
+    setIsDemoOpen(true);
+  };
 
   const navItems = [
     { id: 'dashboard', label: 'Inicio', icon: <LayoutDashboard size={20} />, minPlan: 1 },
+    { id: 'iva-tabulator', label: 'Tabulador IVA', icon: <Calculator size={20} />, minPlan: 1 },
     { id: 'tax-locator', label: 'Localizador Régimen', icon: <Target size={20} />, minPlan: 1, action: () => setIsTaxLocatorOpen(true) },
     { id: 'invoicing', label: 'Facturación', icon: <FileText size={20} />, minPlan: 1 },
     { id: 'clients', label: 'Clientes', icon: <Users size={20} />, minPlan: 1 },
@@ -107,6 +163,7 @@ export default function Dashboard({ packageId, onLogout }: DashboardProps) {
     { id: 'settings', label: 'Configuración', icon: <Settings size={20} />, minPlan: 1 },
     { id: 'ai-assistant', label: 'Asistente IA', icon: <Bot size={20} />, minPlan: 1, action: () => setIsAIAssistantOpen(true) },
     { id: 'help', label: 'Ayuda', icon: <HelpCircle size={20} />, minPlan: 1, action: () => setIsHelpOpen(true) },
+    { id: 'knowledge-base', label: 'Base de Conocimientos', icon: <Book size={20} />, minPlan: 1 },
     
     // Plan 2
     { id: 'stamping-pro', label: 'Facturador Pro', icon: <Zap size={20} />, minPlan: 2 },
@@ -129,6 +186,8 @@ export default function Dashboard({ packageId, onLogout }: DashboardProps) {
 
     // Plan 5
     { id: 'cfo-ai', label: 'CFO Virtual AI', icon: <Bot size={20} />, minPlan: 5 },
+    { id: 'contabilizador', label: 'Contabilizador', icon: <Calculator size={20} />, minPlan: 5 },
+    { id: 'statement-reader', label: 'Lector Estados Cuenta', icon: <FileSpreadsheet size={20} />, minPlan: 5 },
     { id: 'messaging', label: 'Mensajería Directa', icon: <Mail size={20} />, minPlan: 5 },
     { id: 'vip-support', label: 'Soporte VIP', icon: <Headphones size={20} />, minPlan: 5 },
     { id: 'simulations', label: 'Simulaciones', icon: <Target size={20} />, minPlan: 5 },
@@ -224,17 +283,36 @@ export default function Dashboard({ packageId, onLogout }: DashboardProps) {
                 <option>RFC: JKL345678MNO (E-commerce)</option>
               </select>
             )}
-            <button className="p-2 text-slate-400 hover:text-brand-navy relative">
-              <Bell size={20} />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
-            </button>
+            <NotificationCenter 
+              notifications={notifications} 
+              onMarkAsRead={markAsRead} 
+              onClearAll={clearNotifications} 
+            />
             <div className="h-8 w-px bg-slate-200 mx-2"></div>
             <div className="flex items-center gap-3">
               <div className="text-right">
                 <p className="text-sm font-bold text-brand-navy">Usuario Demo</p>
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Plan {pkg.name}</p>
+                <div className="flex items-center gap-1 justify-end">
+                  <div className={`h-1.5 w-1.5 rounded-full animate-pulse ${
+                    packageId === 1 ? 'bg-emerald-500' : 
+                    packageId === 2 ? 'bg-blue-500' : 
+                    packageId === 3 ? 'bg-purple-500' : 
+                    packageId === 4 ? 'bg-orange-500' : 'bg-red-500'
+                  }`} />
+                  <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Plan {pkg.name}</p>
+                </div>
               </div>
-              <img src="https://picsum.photos/seed/demo/100/100" alt="Avatar" className="h-10 w-10 rounded-full border-2 border-brand-gold/20" />
+              <div className="relative">
+                <img src="https://picsum.photos/seed/demo/100/100" alt="Avatar" className="h-10 w-10 rounded-full border-2 border-brand-gold/20" />
+                <div className="absolute -bottom-1 -right-1 bg-white rounded-full p-0.5 shadow-sm">
+                  <div className={`h-3 w-3 rounded-full border-2 border-white ${
+                    packageId === 1 ? 'bg-emerald-500' : 
+                    packageId === 2 ? 'bg-blue-500' : 
+                    packageId === 3 ? 'bg-purple-500' : 
+                    packageId === 4 ? 'bg-orange-500' : 'bg-red-500'
+                  }`} />
+                </div>
+              </div>
             </div>
           </div>
         </header>
@@ -245,19 +323,28 @@ export default function Dashboard({ packageId, onLogout }: DashboardProps) {
               {/* Welcome Section */}
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div>
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-white bg-brand-navy`}>
-                      {pkg.name}
-                    </span>
+                  <div className="flex items-center gap-3 mb-4">
+                    <motion.div 
+                      initial={{ scale: 0.9, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      className={`px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-[0.2em] text-white shadow-lg ${
+                        packageId === 1 ? 'bg-emerald-600 shadow-emerald-600/20' : 
+                        packageId === 2 ? 'bg-blue-600 shadow-blue-600/20' : 
+                        packageId === 3 ? 'bg-purple-600 shadow-purple-600/20' : 
+                        packageId === 4 ? 'bg-orange-600 shadow-orange-600/20' : 'bg-red-600 shadow-red-600/20'
+                      }`}
+                    >
+                      PLAN {pkg.name}
+                    </motion.div>
                     {packageId === 5 && (
-                      <span className="flex items-center gap-1 rounded-full bg-brand-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-brand-gold">
+                      <span className="flex items-center gap-1 rounded-full bg-brand-gold/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-brand-gold border border-brand-gold/20">
                         <Sparkles size={10} />
                         AI Enabled
                       </span>
                     )}
                   </div>
-                  <h1 className="text-3xl font-bold text-brand-navy">Hola, Usuario Demo 👋</h1>
-                  <p className="text-slate-500 mt-1">Tu objetivo hoy: <span className="font-bold text-brand-navy">{pkg.objective}</span></p>
+                  <h1 className="text-4xl font-bold text-brand-navy tracking-tight">Hola, Usuario Demo 👋</h1>
+                  <p className="text-slate-500 mt-2 text-lg">Tu objetivo hoy: <span className="font-bold text-brand-navy border-b-2 border-brand-gold/30">{pkg.objective}</span></p>
                 </div>
                 <div className="flex flex-wrap gap-4">
                   <button 
@@ -375,12 +462,14 @@ export default function Dashboard({ packageId, onLogout }: DashboardProps) {
               </div>
 
               {/* Plan Specific Dashboard Content */}
-              {packageId === 1 && <DashboardEsencial />}
-              {packageId === 2 && <DashboardOperativo />}
-              {packageId === 3 && <DashboardCumplimiento />}
-              {packageId === 4 && <DashboardEstrategico />}
-              {packageId === 5 && <DashboardCFO />}
+              {packageId === 1 && <DashboardEsencial openDemo={openDemo} />}
+              {packageId === 2 && <DashboardOperativo openDemo={openDemo} onOpenAlertHistory={() => setIsAlertHistoryOpen(true)} />}
+              {packageId === 3 && <DashboardCumplimiento openDemo={openDemo} />}
+              {packageId === 4 && <DashboardEstrategico openDemo={openDemo} />}
+              {packageId === 5 && <DashboardCFO openDemo={openDemo} />}
             </div>
+          ) : currentTab === 'iva-tabulator' ? (
+            <IVATabulatorModule />
           ) : currentTab === 'invoicing' ? (
             <InvoicingModule />
           ) : currentTab === 'clients' ? (
@@ -413,6 +502,10 @@ export default function Dashboard({ packageId, onLogout }: DashboardProps) {
             <StrategicSessionsModule />
           ) : currentTab === 'cfo-ai' ? (
             <CFOVirtualAIModule />
+          ) : currentTab === 'contabilizador' ? (
+            <ContabilizadorModule />
+          ) : currentTab === 'statement-reader' ? (
+            <StatementReaderModule />
           ) : currentTab === 'messaging' ? (
             <DirectMessagingModule />
           ) : currentTab === 'vip-support' ? (
@@ -421,6 +514,8 @@ export default function Dashboard({ packageId, onLogout }: DashboardProps) {
             <SimulationsModule />
           ) : (currentTab === 'stamping-pro') ? (
             <XMLManager />
+          ) : currentTab === 'knowledge-base' ? (
+            <KnowledgeBase />
           ) : (
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <div className="h-20 w-20 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-6">
@@ -467,13 +562,22 @@ export default function Dashboard({ packageId, onLogout }: DashboardProps) {
       <ManualReconciliationModal isOpen={isManualReconciliationOpen} onClose={() => setIsManualReconciliationOpen(false)} />
       <TaxRegimeLocatorModal isOpen={isTaxLocatorOpen} onClose={() => setIsTaxLocatorOpen(false)} />
       <AIAssistantModal isOpen={isAIAssistantOpen} onClose={() => setIsAIAssistantOpen(false)} />
-      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+      <AlertHistoryModal isOpen={isAlertHistoryOpen} onClose={() => setIsAlertHistoryOpen(false)} />
+      <HelpModal 
+        isOpen={isHelpOpen} 
+        onClose={() => setIsHelpOpen(false)} 
+        onOpenKnowledgeBase={() => {
+          setIsHelpOpen(false);
+          setCurrentTab('knowledge-base');
+        }}
+      />
       <SetupTrainingModal isOpen={isSetupTrainingOpen} onClose={() => setIsSetupTrainingOpen(false)} packageId={packageId} />
+      <DemoModal isOpen={isDemoOpen} onClose={() => setIsDemoOpen(false)} type={demoType} title={demoTitle} />
     </div>
   );
 }
 
-function DashboardEsencial() {
+function DashboardEsencial({ openDemo }: { openDemo: (type: string, title: string) => void }) {
   return (
     <div className="space-y-8">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -550,24 +654,54 @@ function DashboardEsencial() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-amber-50 border border-amber-100 p-4 rounded-2xl flex items-center gap-4">
-          <ShieldAlert className="text-amber-500 shrink-0" />
-          <p className="text-xs text-amber-900 font-medium">Facturas por vencer: <strong>3 pendientes</strong> de pago.</p>
-        </div>
-        <div className="bg-blue-50 border border-blue-100 p-4 rounded-2xl flex items-center gap-4">
-          <RefreshCw className="text-blue-500 shrink-0" />
-          <p className="text-xs text-blue-900 font-medium">XML por descargar: <strong>12 comprobantes</strong> nuevos en el SAT.</p>
-        </div>
-        <div className="bg-emerald-50 border border-emerald-100 p-4 rounded-2xl flex items-center gap-4">
-          <CheckCircle2 className="text-emerald-500 shrink-0" />
-          <p className="text-xs text-emerald-900 font-medium">Perfil SAT: <strong>Correcto</strong> (RESICO).</p>
+        <AlertItem 
+          type="warning" 
+          icon={<ShieldAlert size={18} />} 
+          title="Facturas por vencer" 
+          desc="3 pendientes de pago." 
+        />
+        <AlertItem 
+          type="info" 
+          icon={<RefreshCw size={18} />} 
+          title="XML por descargar" 
+          desc="12 comprobantes nuevos." 
+        />
+        <AlertItem 
+          type="success" 
+          icon={<CheckCircle2 size={18} />} 
+          title="Perfil SAT" 
+          desc="Correcto (RESICO)." 
+        />
+      </div>
+
+      <div className="space-y-6">
+        <h3 className="text-xl font-bold text-brand-navy">Herramientas Destacadas</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <FeatureCard 
+            title="Descarga de XML SAT" 
+            desc="Sincronización automática para descargar todos tus comprobantes fiscales directamente del portal." 
+            icon={<CloudDownload size={24} />} 
+            onClick={() => openDemo('xml', 'Descarga de XML SAT')}
+          />
+          <FeatureCard 
+            title="Control de Gastos" 
+            desc="Clasificación inteligente y monitoreo de egresos operativos por categorías y centros de costos." 
+            icon={<Wallet size={24} />} 
+            onClick={() => openDemo('gastos', 'Control de Gastos')}
+          />
+          <FeatureCard 
+            title="Control de Clientes" 
+            desc="Gestión detallada de saldos, historial de cobranza y expedientes de clientes en un solo lugar." 
+            icon={<Users size={24} />} 
+            onClick={() => openDemo('clientes', 'Control de Clientes')}
+          />
         </div>
       </div>
     </div>
   );
 }
 
-function DashboardOperativo() {
+function DashboardOperativo({ openDemo, onOpenAlertHistory }: { openDemo: (type: string, title: string) => void, onOpenAlertHistory?: () => void }) {
   return (
     <div className="space-y-8">
       <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex items-center justify-between">
@@ -616,28 +750,65 @@ function DashboardOperativo() {
         </div>
         <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
           <h3 className="font-bold text-brand-navy text-lg mb-6">Alertas de Cobranza</h3>
-          <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-100">
-              <p className="text-xs text-rose-900 font-bold">Global Corp</p>
-              <p className="text-sm text-rose-700">Saldo vencido &gt; 30 días: <strong>$12,500</strong></p>
-            </div>
-            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-100">
-              <p className="text-xs text-amber-900 font-bold">Retail MX</p>
-              <p className="text-sm text-amber-700">Vence hoy: <strong>$8,900</strong></p>
-            </div>
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
-              <p className="text-xs text-slate-900 font-bold">OCR Reciente</p>
-              <p className="text-sm text-slate-700">Ticket Gasolinera: <strong>$850</strong> (Procesado)</p>
-            </div>
+          <div className="space-y-3">
+            <AlertItem 
+              type="danger" 
+              title="Global Corp" 
+              desc="Saldo vencido > 30 días: $12,500" 
+              compact
+            />
+            <AlertItem 
+              type="warning" 
+              title="Retail MX" 
+              desc="Vence hoy: $8,900" 
+              compact
+            />
+            <AlertItem 
+              type="info" 
+              title="OCR Reciente" 
+              desc="Ticket Gasolinera: $850 (Procesado)" 
+              compact
+            />
           </div>
-          <button className="w-full mt-6 py-3 bg-brand-navy text-white rounded-xl font-bold text-sm hover:bg-brand-navy/90 transition-all">Ver Todos los Proveedores</button>
+          <button 
+            onClick={onOpenAlertHistory}
+            className="w-full mt-6 py-3 bg-brand-navy text-white rounded-xl font-bold text-sm hover:bg-brand-navy/90 transition-all flex items-center justify-center gap-2"
+          >
+            <History size={16} />
+            Ver todas las alertas históricas
+          </button>
+          <button className="w-full mt-3 py-3 bg-slate-100 text-brand-navy rounded-xl font-bold text-sm hover:bg-slate-200 transition-all">Ver Todos los Proveedores</button>
+        </div>
+      </div>
+
+      <div className="space-y-6">
+        <h3 className="text-xl font-bold text-brand-navy">Optimización Operativa</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <FeatureCard 
+            title="Excel (Exportar)" 
+            desc="Exporta tus movimientos bancarios directamente a formatos editables para análisis personalizados." 
+            icon={<FileSpreadsheet size={24} />} 
+            onClick={() => openDemo('excel', 'Excel (Exportar)')}
+          />
+          <FeatureCard 
+            title="Facturador Pro" 
+            desc="Emisión masiva de facturas CFDI 4.0 con timbrado certificado y plantillas profesionales." 
+            icon={<Zap size={24} />} 
+            onClick={() => openDemo('facturacion', 'Facturador Pro')}
+          />
+          <FeatureCard 
+            title="Control de Proveedores" 
+            desc="Administración de cuentas por pagar, validación de facturas y programación de egresos." 
+            icon={<Truck size={24} />} 
+            onClick={() => openDemo('proveedores', 'Control de Proveedores')}
+          />
         </div>
       </div>
     </div>
   );
 }
 
-function DashboardCumplimiento() {
+function DashboardCumplimiento({ openDemo }: { openDemo: (type: string, title: string) => void }) {
   return (
     <div className="space-y-8">
       <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
@@ -663,21 +834,19 @@ function DashboardCumplimiento() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
           <h3 className="font-bold text-brand-navy text-lg mb-6">Alertas de Riesgos</h3>
-          <div className="space-y-4">
-            <div className="p-4 rounded-xl bg-rose-50 border border-rose-100 flex items-center gap-4">
-              <ShieldAlert className="text-rose-500 shrink-0" />
-              <div>
-                <p className="text-sm text-rose-900 font-bold">Ingresos no declarados</p>
-                <p className="text-xs text-rose-700">Se detectó un depósito de $15,000 sin factura vinculada.</p>
-              </div>
-            </div>
-            <div className="p-4 rounded-xl bg-amber-50 border border-amber-100 flex items-center gap-4">
-              <ShieldQuestion className="text-amber-500 shrink-0" />
-              <div>
-                <p className="text-sm text-amber-900 font-bold">Proveedor con RFC inválido</p>
-                <p className="text-xs text-amber-700">RFC: ABC123456XYZ no se encuentra en la lista LCO.</p>
-              </div>
-            </div>
+          <div className="space-y-3">
+            <AlertItem 
+              type="danger" 
+              icon={<ShieldAlert size={20} />} 
+              title="Ingresos no declarados" 
+              desc="Se detectó un depósito de $15,000 sin factura vinculada." 
+            />
+            <AlertItem 
+              type="warning" 
+              icon={<ShieldQuestion size={20} />} 
+              title="Proveedor con RFC inválido" 
+              desc="RFC: ABC123456XYZ no se encuentra en la lista LCO." 
+            />
           </div>
         </div>
         <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
@@ -697,11 +866,29 @@ function DashboardCumplimiento() {
           </div>
         </div>
       </div>
+
+      <div className="space-y-6">
+        <h3 className="text-xl font-bold text-brand-navy">Control Financiero</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <FeatureCard 
+            title="Flujo de Efectivo" 
+            desc="Visualización en tiempo real de tu liquidez y proyecciones de caja para anticipar decisiones." 
+            icon={<Activity size={24} />} 
+            onClick={() => openDemo('flujo', 'Flujo de Efectivo')}
+          />
+          <FeatureCard 
+            title="Validación de Proveedores" 
+            desc="Monitoreo automático de listas negras del SAT y estatus de cumplimiento de terceros." 
+            icon={<ShieldCheck size={24} />} 
+            onClick={() => openDemo('validacion', 'Validación de Proveedores')}
+          />
+        </div>
+      </div>
     </div>
   );
 }
 
-function DashboardEstrategico() {
+function DashboardEstrategico({ openDemo }: { openDemo: (type: string, title: string) => void }) {
   return (
     <div className="space-y-8">
       <div className="bg-brand-navy text-white p-6 rounded-3xl flex items-center justify-between">
@@ -724,46 +911,24 @@ function DashboardEstrategico() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
-          <h3 className="font-bold text-brand-navy text-lg mb-6">Análisis Predictivo de Ingresos</h3>
-          <div className="h-64 relative">
-            <div className="absolute inset-0 flex items-end justify-between px-4">
-              {[30, 45, 40, 60, 55, 75, 80, 70, 90, 85, 95, 100].map((h, i) => (
-                <div key={i} className="w-2 bg-brand-navy/10 rounded-full" style={{ height: `${h}%` }} />
-              ))}
-            </div>
-            <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-              <motion.path 
-                initial={{ pathLength: 0 }}
-                animate={{ pathLength: 1 }}
-                d="M 0 80 Q 25 60 50 50 T 100 20" 
-                fill="none" 
-                stroke="#0F172A" 
-                strokeWidth="2" 
-              />
-              <path d="M 0 80 Q 25 60 50 50 T 100 20" fill="none" stroke="#0F172A" strokeWidth="8" strokeOpacity="0.05" />
-            </svg>
-          </div>
-          <div className="mt-4 flex justify-between text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-            <span>Histórico</span>
-            <span>Proyección Futura</span>
+          <h3 className="font-bold text-brand-navy text-lg mb-6">Alertas Estratégicas</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <AlertItem 
+              type="info" 
+              icon={<Calendar size={20} />} 
+              title="Sesión Estratégica" 
+              desc="Programada para el 15 de Julio a las 10:00 AM." 
+            />
+            <AlertItem 
+              type="warning" 
+              icon={<TrendingUp size={20} />} 
+              title="Margen de Utilidad" 
+              desc="Se detectó una ligera baja en el margen del producto 'Servicios A'." 
+            />
           </div>
         </div>
-        <div className="space-y-6">
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
-            <h3 className="font-bold text-brand-navy text-sm mb-4">Próxima Sesión Estratégica</h3>
-            <div className="flex items-center gap-4 mb-4">
-              <div className="h-12 w-12 rounded-xl bg-brand-gold/10 flex items-center justify-center text-brand-gold">
-                <Calendar size={24} />
-              </div>
-              <div>
-                <p className="text-sm font-bold text-brand-navy">15 de Julio, 10:00 AM</p>
-                <p className="text-xs text-slate-500">Lic. Roberto Méndez</p>
-              </div>
-            </div>
-            <button className="w-full py-2 text-brand-navy border border-brand-navy rounded-lg text-xs font-bold hover:bg-brand-navy hover:text-white transition-all">Ver Enlace de Reunión</button>
-          </div>
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
-            <h3 className="font-bold text-brand-navy text-sm mb-4">Resumen de Nómina</h3>
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+          <h3 className="font-bold text-brand-navy text-lg mb-4">Resumen de Nómina</h3>
             <div className="space-y-3">
               <div className="flex justify-between text-xs">
                 <span className="text-slate-500">Costo Total</span>
@@ -780,12 +945,29 @@ function DashboardEstrategico() {
             </div>
           </div>
         </div>
+
+      <div className="space-y-6">
+        <h3 className="text-xl font-bold text-brand-navy">Inteligencia de Negocio</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <FeatureCard 
+            title="Estados Financieros" 
+            desc="Generación automática de Balance General y Estado de Resultados con un solo clic." 
+            icon={<BarChart3 size={24} />} 
+            onClick={() => openDemo('estados', 'Estados Financieros')}
+          />
+          <FeatureCard 
+            title="Análisis de Rentabilidad" 
+            desc="Desglose detallado de márgenes por unidad de negocio, producto y cliente." 
+            icon={<TrendingUp size={24} />} 
+            onClick={() => openDemo('rentabilidad', 'Análisis de Rentabilidad')}
+          />
+        </div>
       </div>
     </div>
   );
 }
 
-function DashboardCFO() {
+function DashboardCFO({ openDemo }: { openDemo: (type: string, title: string) => void }) {
   return (
     <div className="space-y-8">
       <div className="bg-brand-navy text-white p-8 rounded-3xl relative overflow-hidden">
@@ -811,6 +993,23 @@ function DashboardCFO() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <StatCard title="Ahorro Fiscal Proyectado" value="$34,500" trend="Recomendado" trendUp={true} icon={<Zap className="text-brand-gold" />} />
             <StatCard title="Estado del Contador" value="En Línea" trend="Respuesta < 15min" trendUp={null} icon={<Headphones className="text-emerald-500" />} />
+          </div>
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+            <h3 className="font-bold text-brand-navy text-lg mb-6">Alertas del CFO AI</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <AlertItem 
+                type="success" 
+                icon={<Zap size={20} />} 
+                title="Ahorro Detectado" 
+                desc="Reinversión de utilidades sugerida para optimización fiscal." 
+              />
+              <AlertItem 
+                type="danger" 
+                icon={<Activity size={20} />} 
+                title="Riesgo de Liquidez" 
+                desc="Proyección de flujo negativa para el próximo trimestre." 
+              />
+            </div>
           </div>
           <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
             <h3 className="font-bold text-brand-navy text-lg mb-6">Simulaciones Estratégicas</h3>
@@ -859,6 +1058,30 @@ function DashboardCFO() {
           </div>
         </div>
       </div>
+
+      <div className="space-y-6">
+        <h3 className="text-xl font-bold text-brand-navy">Estrategia de Alto Nivel</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <FeatureCard 
+            title="CFO Virtual AI" 
+            desc="Análisis narrativo y consejos estratégicos personalizados basados en tus datos reales." 
+            icon={<Bot size={24} />} 
+            onClick={() => openDemo('cfo', 'CFO Virtual AI')}
+          />
+          <FeatureCard 
+            title="Simulaciones de Escenarios" 
+            desc="Modelado financiero para proyectar el impacto de decisiones críticas en tu rentabilidad." 
+            icon={<Target size={24} />} 
+            onClick={() => openDemo('simulaciones', 'Simulaciones de Escenarios')}
+          />
+          <FeatureCard 
+            title="Soporte VIP Concierge" 
+            desc="Atención prioritaria y acceso directo a especialistas para resolución de dudas complejas." 
+            icon={<Headphones size={24} />} 
+            onClick={() => openDemo('soporte', 'Soporte VIP Concierge')}
+          />
+        </div>
+      </div>
     </div>
   );
 }
@@ -885,6 +1108,36 @@ const NavItem: React.FC<NavItemProps> = ({ icon, label, active = false, expanded
         {label}
       </motion.span>
     </button>
+  );
+}
+
+function AlertItem({ type, icon, title, desc, compact = false }: { type: 'warning' | 'info' | 'success' | 'danger', icon?: React.ReactNode, title: string, desc: string, compact?: boolean }) {
+  const styles = {
+    warning: "bg-amber-50 border-amber-100 text-amber-900 icon-bg-amber-100 icon-text-amber-500",
+    info: "bg-blue-50 border-blue-100 text-blue-900 icon-bg-blue-100 icon-text-blue-500",
+    success: "bg-emerald-50 border-emerald-100 text-emerald-900 icon-bg-emerald-100 icon-text-emerald-500",
+    danger: "bg-rose-50 border-rose-100 text-rose-900 icon-bg-rose-100 icon-text-rose-500"
+  };
+
+  const currentStyle = styles[type];
+  const [bg, border, text, iconBg, iconText] = currentStyle.split(' ');
+
+  return (
+    <motion.div 
+      whileHover={{ scale: 1.02 }}
+      className={`${bg} ${border} border p-4 rounded-2xl flex items-center gap-4 cursor-pointer transition-all shadow-sm hover:shadow-md`}
+    >
+      {icon && (
+        <div className={`h-10 w-10 rounded-xl ${iconBg.replace('icon-bg-', 'bg-')} ${iconText.replace('icon-text-', 'text-')} flex items-center justify-center shrink-0`}>
+          {icon}
+        </div>
+      )}
+      <div className="flex-1">
+        <p className={`text-sm font-bold ${text}`}>{title}</p>
+        <p className={`text-xs opacity-80 ${compact ? 'mt-0.5' : 'mt-1'}`}>{desc}</p>
+      </div>
+      <ChevronRight size={14} className="opacity-30" />
+    </motion.div>
   );
 }
 
@@ -938,6 +1191,31 @@ function ActivityItem({ title, desc, amount, time, type }: ActivityItemProps) {
         </p>
         <p className="text-[10px] text-slate-400 font-medium">{time}</p>
       </div>
+    </div>
+  );
+}
+
+interface FeatureCardProps {
+  title: string;
+  desc: string;
+  icon: React.ReactNode;
+  onClick?: () => void;
+}
+
+function FeatureCard({ title, desc, icon, onClick }: FeatureCardProps) {
+  return (
+    <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm hover:border-brand-gold transition-all group">
+      <div className="h-12 w-12 rounded-xl bg-slate-50 text-brand-navy flex items-center justify-center mb-4 group-hover:bg-brand-gold/10 group-hover:text-brand-gold transition-colors">
+        {icon}
+      </div>
+      <h4 className="font-bold text-brand-navy mb-2">{title}</h4>
+      <p className="text-xs text-slate-500 leading-relaxed mb-4">{desc}</p>
+      <button 
+        onClick={onClick}
+        className="text-xs font-bold text-brand-navy flex items-center gap-2 hover:gap-3 transition-all"
+      >
+        Ver Demo <ArrowRight size={14} />
+      </button>
     </div>
   );
 }
